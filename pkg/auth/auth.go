@@ -143,7 +143,13 @@ func GenerateToken(username string, userID uint) (string, error) {
 		return "", fmt.Errorf("auth.GenerateToken: %w", ErrJWTSigningKeyNotConfigured)
 	}
 
-	exp := time.Now().Add(5 * time.Minute)
+	tokenExpirationMinutes := 5 // default
+	if envVal := os.Getenv("TOKEN_EXPIRATION_MINUTES"); envVal != "" {
+		if val, err := strconv.Atoi(envVal); err == nil && val > 0 {
+			tokenExpirationMinutes = val
+		}
+	}
+	exp := time.Now().Add(time.Duration(tokenExpirationMinutes) * time.Minute)
 	claims := &Claims{
 		Username: username,
 		UserID:   userID,

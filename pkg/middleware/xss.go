@@ -7,5 +7,6 @@ import (
 
 func Xss() gin.HandlerFunc {
 	var xssMdlwr xss.XssMw
+	xssMdlwr.FieldsToSkip = []string{"title", "author"}
 	return xssMdlwr.RemoveXss()
 }

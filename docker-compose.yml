@@ -26,6 +26,7 @@ services:
       MONGODB_URI: mongodb://mongo:27017
       # Enables HSTS/CSP and XSS middleware in pkg/api/router.go (Gin release mode).
       GIN_MODE: release
+      TOKEN_EXPIRATION_MINUTES: 10
 
   db:
     image: postgres:14.17-alpine

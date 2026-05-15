@@ -68,13 +68,25 @@ func (s *BookService) bumpListCacheGeneration(ctx context.Context) {
 }
 
 // ListBooks returns books for offset/limit using Redis list cache and singleflight on miss.
-func (s *BookService) ListBooks(ctx context.Context, offset, limit int) ([]models.Book, error) {
+// If title is provided, only books with titles similar to the input are returned.
+func (s *BookService) ListBooks(ctx context.Context, offset, limit int, title, author *string) ([]models.Book, error) {
 	if s.redis == nil {
-		return s.store.List(offset, limit)
+		return s.store.List(offset, limit, title, author)
 	}
 
 	gen := s.cacheGeneration(ctx)
+	// Include title and author filters in cache key to avoid cache collisions.
+	var titleStr, authorStr string
+	if title != nil {
+		titleStr = *title
+	}
+	if author != nil {
+		authorStr = *author
+	}
 	cacheKey := BooksListDataCacheKey(gen, offset, limit)
+	if titleStr != "" || authorStr != "" {
+		cacheKey += ":t=" + titleStr + ":a=" + authorStr
+	}
 
 	cachedBooks, err := s.redis.Get(ctx, cacheKey).Result()
 	if err == nil {
@@ -86,7 +98,7 @@ func (s *BookService) ListBooks(ctx context.Context, offset, limit int) ([]model
 	}
 
 	out, err, _ := s.listSF.Do(cacheKey, func() (interface{}, error) {
-		loaded, err := s.store.List(offset, limit)
+		loaded, err := s.store.List(offset, limit, title, author)
 		if err != nil {
 			return nil, fmt.Errorf("%w: %v", ErrListBooksDB, err)
 		}

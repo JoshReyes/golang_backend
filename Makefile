@@ -10,14 +10,8 @@ build-docker:
 # Only overrides service hostnames to localhost for containers started outside Compose.
 # Optional: set GIN_MODE=release in `.env` for the same security middleware as Docker Compose.
 run-local:
-	docker start dockerPostgres
-	docker start dockerRedis
-	docker start dockerMongo
-	test -f .env || { echo >&2 "Missing .env — copy .env.example to .env and set secrets (>=32 bytes each)."; exit 1; }
-	set -euo pipefail; \
-	set -a && . ./.env && set +a; \
-	export REDIS_HOST=localhost POSTGRES_HOST=localhost; \
-	go run cmd/server/main.go
+	docker compose up -d db redis mongo
+	powershell -NoProfile -Command "if (-not (Test-Path '.env')) { Write-Error 'Missing .env — copy .env.example to .env and set secrets (>=32 bytes each).'; exit 1 }; Get-Content '.env' | ForEach-Object { $$line = $$_; if ($$line -and $$line -notmatch '^\s*#') { $$parts = $$line -split '=', 2; if ($$parts.Length -eq 2) { [System.Environment]::SetEnvironmentVariable($$parts[0].Trim(), $$parts[1].Trim(), 'Process') } } }; $$env:REDIS_HOST='localhost'; $$env:POSTGRES_HOST='localhost'; go run cmd/server/main.go
 
 up:
 	docker compose up
