@@ -121,6 +121,7 @@ func (h *bookHandler) Healthcheck(c *gin.Context) {
 // @Param offset query int false "Offset for pagination (must be >= 0)" default(0)
 // @Param limit query int false "Limit for pagination (minimum 1, capped at 100)" default(10)
 // @Param title query string false "Filter by book title (case-insensitive substring match)"
+// @Param author query string false "Filter by book author (case-insensitive substring match)"
 // @Success 200 {array} models.Book "Successfully retrieved list of books"
 // @Failure 400 {string} string "Bad Request"
 // @Failure 500 {string} string "Internal Server Error"
@@ -134,7 +135,11 @@ func (h *bookHandler) FindBooks(c *gin.Context) {
 	if titleQuery := strings.TrimSpace(c.Query("title")); titleQuery != "" {
 		title = &titleQuery
 	}
-	books, err := h.svc.ListBooks(c.Request.Context(), offset, limit, title)
+	var author *string
+	if authorQuery := strings.TrimSpace(c.Query("author")); authorQuery != "" {
+		author = &authorQuery
+	}
+	books, err := h.svc.ListBooks(c.Request.Context(), offset, limit, title, author)
 	if err != nil {
 		switch {
 		case errors.Is(err, service.ErrListBooksDB):

@@ -18,7 +18,7 @@ import (
 )
 
 type fakeBookStore struct {
-	listFn   func(offset, limit int, title *string) ([]models.Book, error)
+	listFn   func(offset, limit int, title, author *string) ([]models.Book, error)
 	createFn func(book *models.Book) error
 	firstFn  func(id uint) (*models.Book, error)
 	updateFn func(id uint, title, author string) (*models.Book, error)
@@ -26,9 +26,9 @@ type fakeBookStore struct {
 	deleteFn func(id uint) error
 }
 
-func (f *fakeBookStore) List(offset, limit int, title *string) ([]models.Book, error) {
+func (f *fakeBookStore) List(offset, limit int, title, author *string) ([]models.Book, error) {
 	if f.listFn != nil {
-		return f.listFn(offset, limit, title)
+		return f.listFn(offset, limit, title, author)
 	}
 	return nil, nil
 }
@@ -75,14 +75,14 @@ func TestBooksListDataCacheKey(t *testing.T) {
 func TestListBooksNilRedisUsesStore(t *testing.T) {
 	want := []models.Book{{ID: 1, Title: "a", Author: "b"}}
 	store := &fakeBookStore{
-		listFn: func(offset, limit int, title *string) ([]models.Book, error) {
+		listFn: func(offset, limit int, title, author *string) ([]models.Book, error) {
 			assert.Equal(t, 3, offset)
 			assert.Equal(t, 7, limit)
 			return want, nil
 		},
 	}
 	svc := NewBookService(store, nil)
-	got, err := svc.ListBooks(context.Background(), 3, 7, nil)
+	got, err := svc.ListBooks(context.Background(), 3, 7, nil, nil)
 	assert.NoError(t, err)
 	assert.Equal(t, want, got)
 }
@@ -103,13 +103,13 @@ func TestListBooksCacheHit(t *testing.T) {
 	)
 
 	store := &fakeBookStore{
-		listFn: func(offset, limit int, title *string) ([]models.Book, error) {
+		listFn: func(offset, limit int, title, author *string) ([]models.Book, error) {
 			t.Fatal("store.List should not run on cache hit")
 			return nil, nil
 		},
 	}
 	svc := NewBookService(store, mockRedis)
-	got, err := svc.ListBooks(context.Background(), 0, 10, nil)
+	got, err := svc.ListBooks(context.Background(), 0, 10, nil, nil)
 	assert.NoError(t, err)
 	assert.Equal(t, want, got)
 }
@@ -126,7 +126,7 @@ func TestListBooksCacheUnmarshalError(t *testing.T) {
 	)
 
 	svc := NewBookService(&fakeBookStore{}, mockRedis)
-	_, err := svc.ListBooks(context.Background(), 1, 5, nil)
+	_, err := svc.ListBooks(context.Background(), 1, 5, nil, nil)
 	assert.Error(t, err)
 	assert.ErrorIs(t, err, ErrListBooksUnmarshal)
 }
@@ -144,12 +144,12 @@ func TestListBooksStoreError(t *testing.T) {
 	)
 
 	store := &fakeBookStore{
-		listFn: func(offset, limit int, title *string) ([]models.Book, error) {
+		listFn: func(offset, limit int, title, author *string) ([]models.Book, error) {
 			return nil, dbErr
 		},
 	}
 	svc := NewBookService(store, mockRedis)
-	_, err := svc.ListBooks(context.Background(), 0, 10, nil)
+	_, err := svc.ListBooks(context.Background(), 0, 10, nil, nil)
 	assert.Error(t, err)
 	assert.ErrorIs(t, err, ErrListBooksDB)
 }
@@ -161,7 +161,7 @@ func TestListBooksSingleflightCoalescesConcurrentMiss(t *testing.T) {
 
 	var listCalls atomic.Int32
 	store := &fakeBookStore{
-		listFn: func(offset, limit int, title *string) ([]models.Book, error) {
+		listFn: func(offset, limit int, title, author *string) ([]models.Book, error) {
 			listCalls.Add(1)
 			time.Sleep(25 * time.Millisecond)
 			return []models.Book{{ID: 1, Title: "t", Author: "a"}}, nil
@@ -212,7 +212,7 @@ func TestListBooksSingleflightCoalescesConcurrentMiss(t *testing.T) {
 	for i := 0; i < n; i++ {
 		go func() {
 			defer wg.Done()
-			_, _ = svc.ListBooks(context.Background(), 0, 10, nil)
+			_, _ = svc.ListBooks(context.Background(), 0, 10, nil, nil)
 		}()
 	}
 	wg.Wait()
@@ -234,12 +234,12 @@ func TestListBooksRedisSetError(t *testing.T) {
 	mockRedis.EXPECT().Set(gomock.Any(), dataKey, gomock.Any(), time.Minute).Return(redis.NewStatusResult("", errors.New("set failed")))
 
 	store := &fakeBookStore{
-		listFn: func(offset, limit int, title *string) ([]models.Book, error) {
+		listFn: func(offset, limit int, title, author *string) ([]models.Book, error) {
 			return want, nil
 		},
 	}
 	svc := NewBookService(store, mockRedis)
-	_, err := svc.ListBooks(context.Background(), 0, 10, nil)
+	_, err := svc.ListBooks(context.Background(), 0, 10, nil, nil)
 	assert.Error(t, err)
 	assert.ErrorIs(t, err, ErrListBooksRedis)
 }

@@ -18,11 +18,14 @@ func NewGormBookStore(db *gorm.DB) *GormBookStore {
 	return &GormBookStore{db: db}
 }
 
-func (s *GormBookStore) List(offset, limit int, title *string) ([]models.Book, error) {
+func (s *GormBookStore) List(offset, limit int, title, author *string) ([]models.Book, error) {
 	var out []models.Book
 	q := s.db
 	if title != nil && *title != "" {
 		q = q.Where("title ILIKE ?", "%"+*title+"%")
+	}
+	if author != nil && *author != "" {
+		q = q.Where("author ILIKE ?", "%"+*author+"%")
 	}
 	err := q.Offset(offset).Limit(limit).Find(&out).Error
 	return out, err
