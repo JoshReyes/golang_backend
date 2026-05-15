@@ -114,12 +114,13 @@ func (h *bookHandler) Healthcheck(c *gin.Context) {
 
 // FindBooks godoc
 // @Summary Get all books with pagination
-// @Description Get a list of all books with optional pagination. List entries are keyed by a monotonic cache generation (no Redis KEYS) and canonical integer offset/limit after parsing (leading zeros and surrounding whitespace in query params do not fragment the cache). Concurrent cache misses for the same offset/limit and generation are coalesced (singleflight) so only one database read and Redis write runs per cache key.
+// @Description Get a list of all books with optional pagination and optional title filtering. List entries are keyed by a monotonic cache generation (no Redis KEYS) and canonical integer offset/limit after parsing (leading zeros and surrounding whitespace in query params do not fragment the cache). Concurrent cache misses for the same offset/limit and generation are coalesced (singleflight) so only one database read and Redis write runs per cache key.
 // @Tags books
 // @Security ApiKeyAuth
 // @Produce json
 // @Param offset query int false "Offset for pagination (must be >= 0)" default(0)
 // @Param limit query int false "Limit for pagination (minimum 1, capped at 100)" default(10)
+// @Param title query string false "Filter by book title (case-insensitive substring match)"
 // @Success 200 {array} models.Book "Successfully retrieved list of books"
 // @Failure 400 {string} string "Bad Request"
 // @Failure 500 {string} string "Internal Server Error"
@@ -129,7 +130,11 @@ func (h *bookHandler) FindBooks(c *gin.Context) {
 	if !ok {
 		return
 	}
-	books, err := h.svc.ListBooks(c.Request.Context(), offset, limit)
+	var title *string
+	if titleQuery := strings.TrimSpace(c.Query("title")); titleQuery != "" {
+		title = &titleQuery
+	}
+	books, err := h.svc.ListBooks(c.Request.Context(), offset, limit, title)
 	if err != nil {
 		switch {
 		case errors.Is(err, service.ErrListBooksDB):
